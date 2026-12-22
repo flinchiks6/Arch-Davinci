@@ -57,15 +57,18 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/arch-inputs
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'kernel-fix.tar.gz' \
-            --pattern 'arch-source-bundle.tar.gz' \
+            --pattern 'kernel-fix.tar.1.gz' \
+            --pattern 'Arch-Davinci-source-bundle.tar.gz' \
             --dir /tmp/arch-inputs
-          test -s /tmp/arch-inputs/kernel-fix.tar.gz
-          test -s /tmp/arch-inputs/arch-source-bundle.tar.gz
+          test -s /tmp/arch-inputs/kernel-fix.tar.1.gz
+          test -s /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz
+          mv /tmp/arch-inputs/kernel-fix.tar.1.gz /tmp/arch-inputs/kernel-fix.tar.gz
+          mv /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz /tmp/arch-inputs/arch-source-bundle.tar.gz
           mkdir -p "$GITHUB_WORKSPACE/build-src"
           tar -xzf /tmp/arch-inputs/arch-source-bundle.tar.gz -C "$GITHUB_WORKSPACE/build-src"
-          test -x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
-          test -x "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
+          test -f "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
+          test -f "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
+          chmod +x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh" "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
 
       - name: Install build dependencies
         run: |
