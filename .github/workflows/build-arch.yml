@@ -71,6 +71,20 @@ jobs:
           test -f "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
           test -f "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
           chmod +x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh" "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
+          # Disable pacman's Landlock filesystem sandbox inside the ARM rootfs.
+          # The GitHub runner kernel may not provide Landlock to the chroot.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh")
+          s = p.read_text()
+          anchor = 'bsdtar -xpf "$ARCH_ROOTFS_TARBALL" -C "$R"\n'
+          patch = anchor + 'sed -i \'/^\\[options\\]/a DisableSandboxFilesystem\' "$R/etc/pacman.conf"\n'
+          if anchor not in s:
+              raise SystemExit("Could not locate rootfs extraction point in build-arch-image.sh")
+          if "DisableSandboxFilesystem" not in s:
+              s = s.replace(anchor, patch, 1)
+              p.write_text(s)
+          PY
 
       - name: Install build dependencies
         run: |
@@ -109,8 +123,9 @@ jobs:
         run: |
           set -o pipefail
           cd "$GITHUB_WORKSPACE/build-src"
+          IMAGE_PASSWORD_HASH="$(printf '%s' "$IMAGE_PASSWORD" | openssl passwd -6 -stdin)"
           sudo -E env \
-            IMAGE_PASSWORD="$IMAGE_PASSWORD" \
+            IMAGE_PASSWORD_HASH="$IMAGE_PASSWORD_HASH" \
             IMAGE_USER="$IMAGE_USER" \
             IMAGE_HOSTNAME="$IMAGE_HOSTNAME" \
             IMAGE_TIMEZONE="$IMAGE_TIMEZONE" \
