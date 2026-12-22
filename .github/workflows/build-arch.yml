@@ -75,7 +75,7 @@ jobs:
           # The GitHub runner kernel may not provide Landlock to the chroot.
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh")
+          p = Path("build-src/image/build-arch-image.sh")
           s = p.read_text()
           anchor = 'bsdtar -xpf "$ARCH_ROOTFS_TARBALL" -C "$R"\n'
           patch = anchor + 'sed -i \'/^\\[options\\]/a DisableSandboxFilesystem\' "$R/etc/pacman.conf"\n'
