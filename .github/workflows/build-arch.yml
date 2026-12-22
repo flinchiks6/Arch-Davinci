@@ -81,6 +81,8 @@ jobs:
           patch = anchor + '\n'.join([
               "sed -i '/^\\[options\\]/a DisableSandboxFilesystem' \"$R/etc/pacman.conf\"",
               "sed -i '/^\\[options\\]/a DisableSandboxSyscalls' \"$R/etc/pacman.conf\"",
+              "rm -f \"$ARCH_ROOTFS_TARBALL\"",
+              "df -h \"$R\"",
           ]) + '\n'
           if anchor not in s:
               raise SystemExit("Could not locate rootfs extraction point in build-arch-image.sh")
