@@ -1,6 +1,8 @@
 name: Build Arch Linux ARM for Xiaomi Mi 9T
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -52,7 +54,7 @@ jobs:
 
       - name: Download pinned build inputs from this release
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'build-inputs-1' }}
         run: |
           set -euo pipefail
           mkdir -p /tmp/arch-inputs
@@ -87,7 +89,7 @@ jobs:
 
       - name: Validate kernel archive and select DTB
         env:
-          DTB_NAME: ${{ inputs.dtb }}
+          DTB_NAME: ${{ inputs.dtb || 'davinci-fix.dtb' }}
         run: |
           set -euo pipefail
           tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'boot/vmlinuz-7.1.0-sm7150fix'
@@ -103,7 +105,7 @@ jobs:
         env:
           IMAGE_PASSWORD: ${{ secrets.ARCH_IMAGE_PASSWORD }}
           KERNEL_TGZ: /tmp/arch-inputs/kernel-fix.tar.gz
-          DTB: ${{ github.workspace }}/build-src/kernel/devicetree/${{ inputs.dtb }}
+          DTB: ${{ github.workspace }}/build-src/kernel/devicetree/${{ inputs.dtb || 'davinci-fix.dtb' }}
         run: |
           set -o pipefail
           cd "$GITHUB_WORKSPACE/build-src"
