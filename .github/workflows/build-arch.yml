@@ -78,7 +78,10 @@ jobs:
           p = Path("build-src/image/build-arch-image.sh")
           s = p.read_text()
           anchor = 'bsdtar -xpf "$ARCH_ROOTFS_TARBALL" -C "$R"\n'
-          patch = anchor + "sed -i '/^\\[options\\]/a DisableSandboxFilesystem' \"$R/etc/pacman.conf\"\\n" + "sed -i '/^\\[options\\]/a DisableSandboxSyscalls' \"$R/etc/pacman.conf\"\\n"
+          patch = anchor + '\n'.join([
+              "sed -i '/^\\[options\\]/a DisableSandboxFilesystem' \"$R/etc/pacman.conf\"",
+              "sed -i '/^\\[options\\]/a DisableSandboxSyscalls' \"$R/etc/pacman.conf\"",
+          ]) + '\n'
           if anchor not in s:
               raise SystemExit("Could not locate rootfs extraction point in build-arch-image.sh")
           if "DisableSandboxFilesystem" not in s:
