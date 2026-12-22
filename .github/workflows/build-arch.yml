@@ -17,7 +17,7 @@ on:
         default: davinci-fix.dtb
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: arch-davinci-build
@@ -130,20 +130,11 @@ jobs:
           MTOOLS_SKIP_CHECK=1 mdir -i esp.img ::/EFI/BOOT ::/loader/entries ::/dtbs/qcom
           echo "Arch-Davinci image files verified."
 
-      - name: Upload build output
+      - name: Publish images to the input release
         if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Arch-Davinci-images
-          path: dist/arch-image/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Preserve build log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Arch-Davinci-build-log
-          path: /tmp/arch-build.log
-          if-no-files-found: ignore
-          retention-days: 7
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" dist/arch-image/uboot.img dist/arch-image/esp.img dist/arch-image/rootfs.img dist/arch-image/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          echo "Images uploaded to release $RELEASE_TAG."
