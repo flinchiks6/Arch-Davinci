@@ -87,16 +87,16 @@ jobs:
           if "DisableSandboxFilesystem" not in s:
               s = s.replace(anchor, patch, 1)
           # Release large input archives as soon as their contents are unpacked.
-          kernel_anchor = '[ -f "$K/boot/vmlinuz-$KREL" ] && [ -d "$K/lib/modules/$KREL" ] || die "$KERNEL_TGZ is not a $KREL kernel package"\\n'
+          kernel_anchor = '[ -f "$K/boot/vmlinuz-$KREL" ] && [ -d "$K/lib/modules/$KREL" ] || die "$KERNEL_TGZ is not a $KREL kernel package"\n'
           if kernel_anchor not in s:
               raise SystemExit("Could not locate kernel archive validation point")
-          s = s.replace(kernel_anchor, kernel_anchor + 'rm -f "$KERNEL_TGZ"\\n', 1)
+          s = s.replace(kernel_anchor, kernel_anchor + 'rm -f "$KERNEL_TGZ"\n', 1)
           # Remove the generic kernel before the large desktop transaction, and
           # do not install the all-vendor firmware metapackage on this Qualcomm phone.
-          package_anchor = 'mapfile -t PKGS < <(grep -vE \'^[[:space:]]*(#|$)\' "$REPO/arch/packages.txt" | awk \'{print $1}\')\\n'
+          package_anchor = 'mapfile -t PKGS < <(grep -vE \'^[[:space:]]*(#|$)\' "$REPO/arch/packages.txt" | awk \'{print $1}\')\n'
           if package_anchor not in s:
               raise SystemExit("Could not locate Arch package list")
-          replacement = 'if arch_chroot "$R" pacman -Qq linux-aarch64 >/dev/null 2>&1; then\\n  arch_chroot "$R" pacman -Rdd --noconfirm linux-aarch64\\nfi\\n' + package_anchor.replace("awk \'{print $1}\')", "awk \'{print $1}\' | grep -vx linux-firmware)")
+          replacement = 'if arch_chroot "$R" pacman -Qq linux-aarch64 >/dev/null 2>&1; then\n  arch_chroot "$R" pacman -Rdd --noconfirm linux-aarch64\nfi\n' + package_anchor.replace("awk \'{print $1}\')", "awk \'{print $1}\' | grep -vx linux-firmware)")
           s = s.replace(package_anchor, replacement, 1)
           p.write_text(s)
           PY
