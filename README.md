@@ -20,7 +20,7 @@ kernel. It does **not** rebuild the kernel and does **not** flash a device.
 
 ## Output
 
-A successful run produces the artifact `Arch-Davinci-images` containing:
+A successful run uploads these files to the same GitHub Release used as the input:
 
 - `uboot.img`
 - `esp.img`
@@ -28,7 +28,9 @@ A successful run produces the artifact `Arch-Davinci-images` containing:
 - `SHA256SUMS`
 
 The workflow checks the kernel archive, verifies the image checksums, checks the
-Android boot-image header, and inspects the EFI partition. A successful CI build
+Android boot-image header, and inspects the EFI partition. Images are published
+as release assets rather than Actions artifacts, avoiding the Actions artifact
+storage quota. A successful CI build
 is not a guarantee that every phone revision boots; test carefully before
 flashing.
 
