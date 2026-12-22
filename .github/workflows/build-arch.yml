@@ -1,0 +1,149 @@
+name: Build Arch Linux ARM for Xiaomi Mi 9T
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag containing kernel-fix.tar.gz and arch-source-bundle.tar.gz"
+        required: true
+        type: string
+      dtb:
+        description: "Device tree variant"
+        required: true
+        type: choice
+        options:
+          - davinci-fix.dtb
+          - davinci-fix-visionox.dtb
+        default: davinci-fix.dtb
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arch-davinci-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ARM64 rootfs, ESP and U-Boot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      WORK: /mnt/mi9t-arch-build
+      OUT: ${{ github.workspace }}/dist/arch-image
+      IMAGE_USER: mi9t
+      IMAGE_HOSTNAME: mi9t-arch
+      IMAGE_TIMEZONE: Europe/Berlin
+      IMAGE_LOCALE: en_US.UTF-8
+      IMAGE_KEYMAP: us
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout Arch-Davinci
+        uses: actions/checkout@v4
+
+      - name: Check required secret
+        env:
+          ARCH_IMAGE_PASSWORD: ${{ secrets.ARCH_IMAGE_PASSWORD }}
+        run: |
+          if [ -z "$ARCH_IMAGE_PASSWORD" ]; then
+            echo "::error::Add the ARCH_IMAGE_PASSWORD repository secret before building."
+            exit 1
+          fi
+
+      - name: Download pinned build inputs from this release
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/arch-inputs
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'kernel-fix.tar.gz' \
+            --pattern 'arch-source-bundle.tar.gz' \
+            --dir /tmp/arch-inputs
+          test -s /tmp/arch-inputs/kernel-fix.tar.gz
+          test -s /tmp/arch-inputs/arch-source-bundle.tar.gz
+          mkdir -p "$GITHUB_WORKSPACE/build-src"
+          tar -xzf /tmp/arch-inputs/arch-source-bundle.tar.gz -C "$GITHUB_WORKSPACE/build-src"
+          test -x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
+          test -x "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gcc-aarch64-linux-gnu git curl ca-certificates \
+            bc bison flex swig make gcc gzip pkg-config \
+            libssl-dev libgnutls28-dev python3 python3-setuptools python3-pyelftools \
+            qemu-user-static binfmt-support libarchive-tools \
+            e2fsprogs dosfstools mtools openssl zstd
+          sudo update-binfmts --enable qemu-aarch64 || true
+          sudo systemctl restart systemd-binfmt || true
+          test -x /usr/bin/qemu-aarch64-static
+          test -e /proc/sys/fs/binfmt_misc/qemu-aarch64
+
+      - name: Validate kernel archive and select DTB
+        env:
+          DTB_NAME: ${{ inputs.dtb }}
+        run: |
+          set -euo pipefail
+          tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'boot/vmlinuz-7.1.0-sm7150fix'
+          tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'dtb/davinci-fix.dtb'
+          tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'dtb/davinci-fix-visionox.dtb'
+          mkdir -p "$GITHUB_WORKSPACE/build-src/kernel/devicetree"
+          tar -xzf /tmp/arch-inputs/kernel-fix.tar.gz -C "$GITHUB_WORKSPACE/build-src" \
+            dtb/davinci-fix.dtb dtb/davinci-fix-visionox.dtb
+          cp "$GITHUB_WORKSPACE/build-src/dtb/"*.dtb "$GITHUB_WORKSPACE/build-src/kernel/devicetree/"
+          test -s "$GITHUB_WORKSPACE/build-src/kernel/devicetree/$DTB_NAME"
+
+      - name: Build Arch Linux ARM image
+        env:
+          IMAGE_PASSWORD: ${{ secrets.ARCH_IMAGE_PASSWORD }}
+          KERNEL_TGZ: /tmp/arch-inputs/kernel-fix.tar.gz
+          DTB: ${{ github.workspace }}/build-src/kernel/devicetree/${{ inputs.dtb }}
+        run: |
+          set -o pipefail
+          cd "$GITHUB_WORKSPACE/build-src"
+          sudo -E env \
+            IMAGE_PASSWORD="$IMAGE_PASSWORD" \
+            IMAGE_USER="$IMAGE_USER" \
+            IMAGE_HOSTNAME="$IMAGE_HOSTNAME" \
+            IMAGE_TIMEZONE="$IMAGE_TIMEZONE" \
+            IMAGE_LOCALE="$IMAGE_LOCALE" \
+            IMAGE_KEYMAP="$IMAGE_KEYMAP" \
+            KERNEL_TGZ="$KERNEL_TGZ" \
+            DTB="$DTB" \
+            WORK="$WORK" \
+            OUT="$OUT" \
+            image/build-arch-image.sh 2>&1 | tee /tmp/arch-build.log
+
+      - name: Verify generated images
+        run: |
+          set -euo pipefail
+          cd "$OUT"
+          test -s uboot.img
+          test -s esp.img
+          test -s rootfs.img
+          test -s SHA256SUMS
+          sha256sum -c SHA256SUMS
+          head -c 8 uboot.img | grep -q 'ANDROID!'
+          MTOOLS_SKIP_CHECK=1 mdir -i esp.img ::/EFI/BOOT ::/loader/entries ::/dtbs/qcom
+          echo "Arch-Davinci image files verified."
+
+      - name: Upload build output
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arch-Davinci-images
+          path: dist/arch-image/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Preserve build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arch-Davinci-build-log
+          path: /tmp/arch-build.log
+          if-no-files-found: ignore
+          retention-days: 7
