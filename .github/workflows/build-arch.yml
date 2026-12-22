@@ -71,14 +71,14 @@ jobs:
           test -f "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
           test -f "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
           chmod +x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh" "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
-          # Disable pacman's Landlock filesystem sandbox inside the ARM rootfs.
-          # The GitHub runner kernel may not provide Landlock to the chroot.
+          # Disable pacman's Landlock and seccomp download sandbox inside the ARM rootfs.
+          # The GitHub runner kernel does not provide the required sandbox features to the chroot.
           python3 - <<'PY'
           from pathlib import Path
           p = Path("build-src/image/build-arch-image.sh")
           s = p.read_text()
           anchor = 'bsdtar -xpf "$ARCH_ROOTFS_TARBALL" -C "$R"\n'
-          patch = anchor + 'sed -i \'/^\\[options\\]/a DisableSandboxFilesystem\' "$R/etc/pacman.conf"\n'
+          patch = anchor + 'sed -i \'/^\\[options\\]/a DisableSandboxFilesystem\\nDisableSandboxSyscalls\' "$R/etc/pacman.conf"\n'
           if anchor not in s:
               raise SystemExit("Could not locate rootfs extraction point in build-arch-image.sh")
           if "DisableSandboxFilesystem" not in s:
