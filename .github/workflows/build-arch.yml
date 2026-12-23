@@ -189,7 +189,7 @@ jobs:
           echo "Arch-Davinci image files verified."
 
       - name: Publish images to the input release
-        if: success()
+        if: success() && github.event_name == 'workflow_dispatch'
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
