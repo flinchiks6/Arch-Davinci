@@ -1,8 +1,9 @@
 # Arch-Davinci
 
 Экспериментальный порт **Arch Linux ARM64 + KDE Plasma** для Xiaomi Mi 9T
-(`davinci`). Проект использует mainline-ядро для SM7150 и отдельный
-аппаратный слой для Mi 9T.
+(`davinci`). Проект собирается поверх исходного дерева `mi9t-mainline-linux`; Arch отличается
+от оригинальной Ubuntu-сборки только userspace/rootfs и Arch-специфичной
+установкой пакетов. Аппаратные файлы и загрузочная схема берутся из mainline.
 
 > Состояние: экспериментальная сборка. Успешная сборка образов ещё не означает,
 > что система загрузится на каждой ревизии Mi 9T. До проверки на устройстве
@@ -11,7 +12,11 @@
 ## Архитектура
 
 - **Основа устройства:** [mi9t-mainline-linux](https://github.com/SheroAbi/mi9t-mainline-linux),
-  закреплённый исходный commit: `3c7f1c33cef24511f25cdcde338e4f7800cf60ea`.
+  checkout строго на commit `3c7f1c33cef24511f25cdcde338e4f7800cf60ea`.
+- **U-Boot:** оригинальный `image/build-uboot.sh` mainline без изменения
+  конфигурации, коммитов U-Boot и `mkbootimg`.
+- **Общие image-функции:** `image/common/lib.sh` из того же mainline commit
+  (копирование дерева, ext4, Android sparse и SHA256).
 - **Ядро:** готовый архив `kernel-fix.tar.gz`; повторная сборка ядра в этом
   workflow не выполняется.
 - **Userspace:** Arch Linux ARM aarch64.
@@ -31,8 +36,12 @@
 4. Открой Actions → Build Arch Linux ARM for Xiaomi Mi 9T → Run workflow.
    Укажи release tag и вариант DTB.
 
-Workflow проверяет SHA256 исходного bundle, структуру архива ядра, наличие
-обязательных скриптов, затем собирает образы. При сборке он сохраняет
+Workflow проверяет SHA256 входных архивов, получает оригинальное дерево
+mainline по закреплённому commit и добавляет из Arch bundle только каталог
+`arch/` с пакетным списком, PKGBUILD и rootfs overlay. Скрипты из этого
+репозитория заменяют экспериментальные копии внутри bundle. Перед сборкой
+выполняется `bash -n`. Rootfs создаётся из Arch Linux ARM, а mainline device
+base, hardware payload, firmware и DTB сохраняются. При сборке он сохраняет
 `file`/libmagic в целевой системе: удаление этого пакета ранее приводило к
 проблемам зависимостей.
 
