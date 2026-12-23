@@ -35,13 +35,20 @@ jobs:
       OUT: ${{ github.workspace }}/dist/arch-image
       IMAGE_USER: mi9t
       IMAGE_HOSTNAME: mi9t-arch
-      IMAGE_TIMEZONE: Europe/Berlin
+      IMAGE_TIMEZONE: Europe/Tallinn
       IMAGE_LOCALE: en_US.UTF-8
       IMAGE_KEYMAP: us
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout Arch-Davinci
         uses: actions/checkout@v4
+
+      - name: Checkout pinned Mi 9T mainline sources
+        uses: actions/checkout@v4
+        with:
+          repository: SheroAbi/mi9t-mainline-linux
+          ref: 3c7f1c33cef24511f25cdcde338e4f7800cf60ea
+          path: mainline-source
 
       - name: Check required secret
         env:
@@ -68,23 +75,20 @@ jobs:
           echo 'c78d97d643ced891acf98462799c9a09bdc55ed5494bed991945ce395c6c74eb  /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz' | sha256sum -c -
           mv /tmp/arch-inputs/kernel-fix.tar.1.gz /tmp/arch-inputs/kernel-fix.tar.gz
           mv /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz /tmp/arch-inputs/arch-source-bundle.tar.gz
-          mkdir -p "$GITHUB_WORKSPACE/build-src"
-          tar -xzf /tmp/arch-inputs/arch-source-bundle.tar.gz -C "$GITHUB_WORKSPACE/build-src"
-          test -f "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
-          test -f "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
-          chmod +x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh" "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
-          # The source bundle supplies the original mainline device payload and Arch overlay.
-          # The build scripts themselves are maintained in this repository and replace
-          # the older experimental copies in the bundle.
-          install -D -m 755 image/build-arch-image.sh build-src/image/build-arch-image.sh
-          install -D -m 755 image/build-uboot.sh build-src/image/build-uboot.sh
-          test -f build-src/image/common/lib.sh
-          test -f build-src/device/base/usr/local/sbin/mi9t-wlan-calibration
-          test -f build-src/hardware-package/usr/local/lib/systemd/system/mi9t-hexagon-root.service
-          test -f build-src/arch/packages.txt
-          test -d build-src/arch/PKGBUILDs
-          bash -n build-src/image/build-arch-image.sh
-          bash -n build-src/image/build-uboot.sh
+          mkdir -p "$GITHUB_WORKSPACE/arch-overlay"
+          tar -xzf /tmp/arch-inputs/arch-source-bundle.tar.gz -C "$GITHUB_WORKSPACE/arch-overlay"
+          test -f "$GITHUB_WORKSPACE/arch-overlay/arch/packages.txt"
+          test -d "$GITHUB_WORKSPACE/arch-overlay/arch/PKGBUILDs"
+          test -d "$GITHUB_WORKSPACE/arch-overlay/arch/rootfs"
+          cp -a "$GITHUB_WORKSPACE/arch-overlay/arch" "$GITHUB_WORKSPACE/mainline-source/"
+          # Device, hardware and common image files stay from the pinned upstream tree.
+          install -D -m 755 image/build-arch-image.sh mainline-source/image/build-arch-image.sh
+          install -D -m 755 image/build-uboot.sh mainline-source/image/build-uboot.sh
+          test -f mainline-source/image/common/lib.sh
+          test -f mainline-source/device/base/usr/local/sbin/mi9t-wlan-calibration
+          test -f mainline-source/hardware-package/usr/local/lib/systemd/system/mi9t-hexagon-root.service
+          bash -n mainline-source/image/build-arch-image.sh
+          bash -n mainline-source/image/build-uboot.sh
 
       - name: Free runner disk space
         run: |
@@ -105,7 +109,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential gcc-aarch64-linux-gnu git curl ca-certificates \
             bc bison flex swig make gcc gzip pkg-config \
-            libssl-dev libgnutls28-dev python3 python3-setuptools python3-pyelftools \
+            libssl-dev libgnutls28-dev libelf-dev python3 python3-setuptools python3-pyelftools \
             qemu-user-static binfmt-support libarchive-tools \
             e2fsprogs dosfstools mtools openssl zstd
           sudo update-binfmts --enable qemu-aarch64 || true
@@ -121,20 +125,20 @@ jobs:
           tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'boot/vmlinuz-7.1.0-sm7150fix'
           tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'dtb/davinci-fix.dtb'
           tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'dtb/davinci-fix-visionox.dtb'
-          mkdir -p "$GITHUB_WORKSPACE/build-src/kernel/devicetree"
-          tar -xzf /tmp/arch-inputs/kernel-fix.tar.gz -C "$GITHUB_WORKSPACE/build-src" \
+          mkdir -p "$GITHUB_WORKSPACE/mainline-source/kernel/devicetree"
+          tar -xzf /tmp/arch-inputs/kernel-fix.tar.gz -C "$GITHUB_WORKSPACE/mainline-source" \
             dtb/davinci-fix.dtb dtb/davinci-fix-visionox.dtb
-          cp "$GITHUB_WORKSPACE/build-src/dtb/"*.dtb "$GITHUB_WORKSPACE/build-src/kernel/devicetree/"
-          test -s "$GITHUB_WORKSPACE/build-src/kernel/devicetree/$DTB_NAME"
+          cp "$GITHUB_WORKSPACE/mainline-source/dtb/"*.dtb "$GITHUB_WORKSPACE/mainline-source/kernel/devicetree/"
+          test -s "$GITHUB_WORKSPACE/mainline-source/kernel/devicetree/$DTB_NAME"
 
       - name: Build Arch Linux ARM image
         env:
           IMAGE_PASSWORD: ${{ secrets.ARCH_IMAGE_PASSWORD }}
           KERNEL_TGZ: /tmp/arch-inputs/kernel-fix.tar.gz
-          DTB: ${{ github.workspace }}/build-src/kernel/devicetree/${{ inputs.dtb || 'davinci-fix.dtb' }}
+          DTB: ${{ github.workspace }}/mainline-source/kernel/devicetree/${{ inputs.dtb || 'davinci-fix.dtb' }}
         run: |
           set -o pipefail
-          cd "$GITHUB_WORKSPACE/build-src"
+          cd "$GITHUB_WORKSPACE/mainline-source"
           sudo -E env \
             IMAGE_PASSWORD="$IMAGE_PASSWORD" \
             IMAGE_USER="$IMAGE_USER" \
