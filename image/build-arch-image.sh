@@ -225,7 +225,7 @@ fi
 for pkg in qrtr qmic rmtfs tqftpserv pd-mapper; do build_local_pkg "$pkg"; done
 rm -f "$R/etc/pacman.conf.build"
 # Keep the target image free of the temporary compiler and makepkg toolchain.
-arch_chroot "$R" pacman -Rns --noconfirm qmic gcc make fakeroot patch \
+arch_chroot "$R" pacman -Rns --noconfirm base-devel qmic gcc make fakeroot patch \
   meson ninja pkgconf git
 arch_chroot "$R" pacman -Q file >/dev/null || die "file package was removed from the target rootfs"
 [ -e "$R/usr/lib/libmagic.so.1" ] || die "libmagic.so.1 is missing from the target rootfs"
