@@ -38,7 +38,7 @@ require_arch_host() {
   [ "$(id -u)" = 0 ] || die "run as root (e.g. sudo image/build-arch-image.sh)"
   local t
   for t in git curl base64 bsdtar tar python3 openssl sha256sum \
-           mkfs.vfat mcopy mmd mke2fs e2fsck systemctl \
+           mkfs.vfat mcopy mmd mke2fs e2fsck systemctl findmnt \
            gcc make gzip bison flex bc swig pkg-config chroot mount umount runuser \
            "${CROSS_COMPILE}gcc"; do
     command -v "$t" >/dev/null || die "missing host tool: $t"
@@ -154,8 +154,7 @@ mkdir -p "$K"
 tar -xzf "$KERNEL_TGZ" -C "$K"
 [ -f "$K/boot/vmlinuz-$KREL" ] && [ -d "$K/lib/modules/$KREL" ] || die "$KERNEL_TGZ is not a $KREL kernel package"
 rm -f "$KERNEL_TGZ"
-# Keep the source archive so a failed image build can be retried without
-# rebuilding or manually restoring the kernel package.
+# Only the extracted kernel tree is needed for the remainder of this build.
 
 log "Arch Linux ARM aarch64 rootfs"
 if [ ! -f "$ARCH_ROOTFS_TARBALL" ]; then
@@ -205,6 +204,7 @@ if ! grep -q '^DisableSandboxSyscalls$' "$R/etc/pacman.conf"; then
   sed -i '/^\[options\]/a DisableSandboxSyscalls' "$R/etc/pacman.conf"
 fi
 mapfile -t PKGS < <(grep -vE '^[[:space:]]*(#|$)' "$REPO/arch/packages.txt" | awk '{print $1}' | grep -vx linux-firmware)
+printf '%s\n' "${PKGS[@]}" | grep -qx base-devel || PKGS+=(base-devel)
 log "disk space before pacman: $(df -h "$WORK" | tail -n1)"
 arch_chroot "$R" pacman -Syu --noconfirm --needed "${PKGS[@]}"
 rm -f "$R"/var/cache/pacman/pkg/*
