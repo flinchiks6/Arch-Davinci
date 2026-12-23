@@ -2,11 +2,11 @@ name: Build Arch Linux ARM for Xiaomi Mi 9T
 
 on:
   push:
-    branches: [main]
+    branches: [mainline-arch]
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag containing kernel-fix.tar.gz and arch-source-bundle.tar.gz"
+        description: "Release tag containing the pinned kernel and Arch source bundle"
         required: true
         type: string
       dtb:
@@ -35,13 +35,20 @@ jobs:
       OUT: ${{ github.workspace }}/dist/arch-image
       IMAGE_USER: mi9t
       IMAGE_HOSTNAME: mi9t-arch
-      IMAGE_TIMEZONE: Europe/Berlin
+      IMAGE_TIMEZONE: Europe/Tallinn
       IMAGE_LOCALE: en_US.UTF-8
       IMAGE_KEYMAP: us
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout Arch-Davinci
         uses: actions/checkout@v4
+
+      - name: Checkout pinned Mi 9T mainline sources
+        uses: actions/checkout@v4
+        with:
+          repository: SheroAbi/mi9t-mainline-linux
+          ref: 3c7f1c33cef24511f25cdcde338e4f7800cf60ea
+          path: mainline-source
 
       - name: Check required secret
         env:
@@ -63,45 +70,24 @@ jobs:
             --pattern 'Arch-Davinci-source-bundle.tar.gz' \
             --dir /tmp/arch-inputs
           test -s /tmp/arch-inputs/kernel-fix.tar.1.gz
+          echo 'c322addc5b99ecd1c9bf296eecf57ccf0d716065e7b8dfb4e6e8b738ed38d4ff  /tmp/arch-inputs/kernel-fix.tar.1.gz' | sha256sum -c -
           test -s /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz
+          echo 'c78d97d643ced891acf98462799c9a09bdc55ed5494bed991945ce395c6c74eb  /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz' | sha256sum -c -
           mv /tmp/arch-inputs/kernel-fix.tar.1.gz /tmp/arch-inputs/kernel-fix.tar.gz
           mv /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz /tmp/arch-inputs/arch-source-bundle.tar.gz
-          mkdir -p "$GITHUB_WORKSPACE/build-src"
-          tar -xzf /tmp/arch-inputs/arch-source-bundle.tar.gz -C "$GITHUB_WORKSPACE/build-src"
-          test -f "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
-          test -f "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
-          chmod +x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh" "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
-          # Disable pacman's Landlock and seccomp download sandbox inside the ARM rootfs.
-          # The GitHub runner kernel does not provide the required sandbox features to the chroot.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("build-src/image/build-arch-image.sh")
-          s = p.read_text()
-          anchor = 'bsdtar -xpf "$ARCH_ROOTFS_TARBALL" -C "$R"\n'
-          patch = anchor + '\n'.join([
-              "sed -i '/^\\[options\\]/a DisableSandboxFilesystem' \"$R/etc/pacman.conf\"",
-              "sed -i '/^\\[options\\]/a DisableSandboxSyscalls' \"$R/etc/pacman.conf\"",
-              "rm -f \"$ARCH_ROOTFS_TARBALL\"",
-              "df -h \"$R\"",
-          ]) + '\n'
-          if anchor not in s:
-              raise SystemExit("Could not locate rootfs extraction point in build-arch-image.sh")
-          if "DisableSandboxFilesystem" not in s:
-              s = s.replace(anchor, patch, 1)
-          # Release large input archives as soon as their contents are unpacked.
-          kernel_anchor = '[ -f "$K/boot/vmlinuz-$KREL" ] && [ -d "$K/lib/modules/$KREL" ] || die "$KERNEL_TGZ is not a $KREL kernel package"\n'
-          if kernel_anchor not in s:
-              raise SystemExit("Could not locate kernel archive validation point")
-          s = s.replace(kernel_anchor, kernel_anchor + 'rm -f "$KERNEL_TGZ"\n', 1)
-          # Remove the generic kernel before the large desktop transaction, and
-          # do not install the all-vendor firmware metapackage on this Qualcomm phone.
-          package_anchor = 'mapfile -t PKGS < <(grep -vE \'^[[:space:]]*(#|$)\' "$REPO/arch/packages.txt" | awk \'{print $1}\')\n'
-          if package_anchor not in s:
-              raise SystemExit("Could not locate Arch package list")
-          replacement = 'if arch_chroot "$R" pacman -Qq linux-aarch64 >/dev/null 2>&1; then\n  arch_chroot "$R" pacman -Rdd --noconfirm linux-aarch64\nfi\n' + package_anchor.replace("awk \'{print $1}\')", "awk \'{print $1}\' | grep -vx linux-firmware)")
-          s = s.replace(package_anchor, replacement, 1)
-          p.write_text(s)
-          PY
+          mkdir -p "$GITHUB_WORKSPACE/arch-overlay"
+          tar -xzf /tmp/arch-inputs/arch-source-bundle.tar.gz -C "$GITHUB_WORKSPACE/arch-overlay"
+          test -f "$GITHUB_WORKSPACE/arch-overlay/arch/packages.txt"
+          test -d "$GITHUB_WORKSPACE/arch-overlay/arch/PKGBUILDs"
+          test -d "$GITHUB_WORKSPACE/arch-overlay/arch/rootfs"
+          cp -a "$GITHUB_WORKSPACE/arch-overlay/arch" "$GITHUB_WORKSPACE/mainline-source/"
+          install -D -m 755 image/build-arch-image.sh mainline-source/image/build-arch-image.sh
+          install -D -m 755 image/build-uboot.sh mainline-source/image/build-uboot.sh
+          test -f mainline-source/image/common/lib.sh
+          test -f mainline-source/device/base/usr/local/sbin/mi9t-wlan-calibration
+          test -f mainline-source/hardware-package/usr/local/lib/systemd/system/mi9t-hexagon-root.service
+          bash -n mainline-source/image/build-arch-image.sh
+          bash -n mainline-source/image/build-uboot.sh
 
       - name: Free runner disk space
         run: |
@@ -122,9 +108,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential gcc-aarch64-linux-gnu git curl ca-certificates \
             bc bison flex swig make gcc gzip pkg-config \
-            libssl-dev libgnutls28-dev python3 python3-setuptools python3-pyelftools \
+            libssl-dev libgnutls28-dev libelf-dev python3 python3-setuptools python3-pyelftools \
             qemu-user-static binfmt-support libarchive-tools \
-            e2fsprogs dosfstools mtools openssl zstd
+            e2fsprogs dosfstools mtools openssl zstd android-sdk-libsparse-utils
           sudo update-binfmts --enable qemu-aarch64 || true
           sudo systemctl restart systemd-binfmt || true
           test -x /usr/bin/qemu-aarch64-static
@@ -138,23 +124,22 @@ jobs:
           tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'boot/vmlinuz-7.1.0-sm7150fix'
           tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'dtb/davinci-fix.dtb'
           tar -tzf /tmp/arch-inputs/kernel-fix.tar.gz | grep -Fx 'dtb/davinci-fix-visionox.dtb'
-          mkdir -p "$GITHUB_WORKSPACE/build-src/kernel/devicetree"
-          tar -xzf /tmp/arch-inputs/kernel-fix.tar.gz -C "$GITHUB_WORKSPACE/build-src" \
+          mkdir -p "$GITHUB_WORKSPACE/mainline-source/kernel/devicetree"
+          tar -xzf /tmp/arch-inputs/kernel-fix.tar.gz -C "$GITHUB_WORKSPACE/mainline-source" \
             dtb/davinci-fix.dtb dtb/davinci-fix-visionox.dtb
-          cp "$GITHUB_WORKSPACE/build-src/dtb/"*.dtb "$GITHUB_WORKSPACE/build-src/kernel/devicetree/"
-          test -s "$GITHUB_WORKSPACE/build-src/kernel/devicetree/$DTB_NAME"
+          cp "$GITHUB_WORKSPACE/mainline-source/dtb/"*.dtb "$GITHUB_WORKSPACE/mainline-source/kernel/devicetree/"
+          test -s "$GITHUB_WORKSPACE/mainline-source/kernel/devicetree/$DTB_NAME"
 
       - name: Build Arch Linux ARM image
         env:
           IMAGE_PASSWORD: ${{ secrets.ARCH_IMAGE_PASSWORD }}
           KERNEL_TGZ: /tmp/arch-inputs/kernel-fix.tar.gz
-          DTB: ${{ github.workspace }}/build-src/kernel/devicetree/${{ inputs.dtb || 'davinci-fix.dtb' }}
+          DTB: ${{ github.workspace }}/mainline-source/kernel/devicetree/${{ inputs.dtb || 'davinci-fix.dtb' }}
         run: |
           set -o pipefail
-          cd "$GITHUB_WORKSPACE/build-src"
-          IMAGE_PASSWORD_HASH="$(printf '%s' "$IMAGE_PASSWORD" | openssl passwd -6 -stdin)"
+          cd "$GITHUB_WORKSPACE/mainline-source"
           sudo -E env \
-            IMAGE_PASSWORD_HASH="$IMAGE_PASSWORD_HASH" \
+            IMAGE_PASSWORD="$IMAGE_PASSWORD" \
             IMAGE_USER="$IMAGE_USER" \
             IMAGE_HOSTNAME="$IMAGE_HOSTNAME" \
             IMAGE_TIMEZONE="$IMAGE_TIMEZONE" \
@@ -177,13 +162,83 @@ jobs:
           sha256sum -c SHA256SUMS
           head -c 8 uboot.img | grep -q 'ANDROID!'
           MTOOLS_SKIP_CHECK=1 mdir -i esp.img ::/EFI/BOOT ::/loader/entries ::/dtbs/qcom
-          echo "Arch-Davinci image files verified."
+          sudo simg2img rootfs.img /mnt/arch-rootfs.raw
+          sudo e2fsck -fn /mnt/arch-rootfs.raw
+          sudo mkdir -p /mnt/arch-rootfs-check
+          sudo mount -o loop,ro /mnt/arch-rootfs.raw /mnt/arch-rootfs-check
+          R=/mnt/arch-rootfs-check
+          test -e "$R/usr/lib/modules/7.1.0-sm7150fix"
+          test -e "$R/usr/lib/systemd/boot/efi/systemd-bootaa64.efi"
+          test -e "$R/usr/lib/systemd/system/sddm.service"
+          test -e "$R/usr/lib/systemd/system/NetworkManager.service"
+          test -e "$R/usr/lib/libmagic.so.1"
+          test -e "$R/usr/lib/firmware/qcom/a630_sqe.fw"
+          test -e "$R/etc/systemd/system/mi9t-wlan-calibration.service"
+          test -e "$R/usr/local/lib/aarch64-linux-gnu/libhexagonrpc.so.0.5"
+          test -e "$R/usr/local/lib/aarch64-linux-gnu/libssc.so.2"
+          grep -q '/dev/sda32' "$R/etc/fstab"
+          test ! -e "$R/usr/bin/qemu-aarch64-static"
+          test ! -e "$R/etc/ssh/ssh_host_ed25519_key"
+          sudo umount "$R"
+          echo "Arch-Davinci images and rootfs contents verified."
 
-      - name: Publish images to the input release
-        if: success()
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
+      - name: Fix output ownership for ZIP packaging
         run: |
           set -euo pipefail
-          gh release upload "$RELEASE_TAG" dist/arch-image/uboot.img dist/arch-image/esp.img dist/arch-image/rootfs.img dist/arch-image/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
-          echo "Images uploaded to release $RELEASE_TAG."
+          sudo chown -R "$(id -u):$(id -g)" "$OUT"
+          chmod u+rwX "$OUT"
+
+      - name: Create maximum-compression ZIP
+        run: |
+          set -euo pipefail
+          cd "$OUT"
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+
+          output = Path("Arch-Davinci-0.1.0.zip")
+          files = ("uboot.img", "esp.img", "rootfs.img", "SHA256SUMS")
+          with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9, allowZip64=True) as archive:
+              for name in files:
+                  path = Path(name)
+                  if not path.is_file() or path.stat().st_size == 0:
+                      raise SystemExit(f"Missing or empty input: {name}")
+                  archive.write(path, arcname=name)
+          with ZipFile(output, "r") as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP CRC check failed for: {bad}")
+              if set(archive.namelist()) != set(files):
+                  raise SystemExit("ZIP contents do not match the required image set")
+          size = output.stat().st_size
+          print(f"ZIP size: {size} bytes")
+          if size >= 2147483648:
+              raise SystemExit("ZIP exceeds GitHub's 2 GiB single-asset limit; no release upload was attempted.")
+          PY
+          mkdir -p /tmp/arch-zip-check
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("Arch-Davinci-0.1.0.zip") as archive:
+              archive.extractall("/tmp/arch-zip-check")
+          PY
+          cd /tmp/arch-zip-check
+          sha256sum -c SHA256SUMS
+          cd "$OUT"
+          sha256sum Arch-Davinci-0.1.0.zip
+
+      - name: Publish ZIP to GitHub Releases
+        if: success()
+        env:
+          OUTPUT_RELEASE_TAG: arch-davinci-0.1.0
+        run: |
+          set -euo pipefail
+          if ! gh release view "$OUTPUT_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$OUTPUT_RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Arch-Davinci 0.1.0" \
+              --notes "Arch Linux ARM64 image for Xiaomi Mi 9T (davinci). The ZIP contains U-Boot, ESP, rootfs and SHA256SUMS. See the repository README for installation instructions and known limitations."
+          fi
+          gh release upload "$OUTPUT_RELEASE_TAG" \
+            dist/arch-image/Arch-Davinci-0.1.0.zip \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          echo "ZIP uploaded to GitHub Release $OUTPUT_RELEASE_TAG."
