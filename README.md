@@ -27,7 +27,7 @@
      каталогом модулей и DTB-файлами;
    - `Arch-Davinci-source-bundle.tar.gz` — исходный bundle сборщика.
 3. В Settings → Secrets and variables → Actions добавь секрет
-   `ARCH_IMAGE_PASSWORD`. Это пароль пользователя `mi9t) в собранной системе.
+   `ARCH_IMAGE_PASSWORD`. Это пароль пользователя `mi9t` в собранной системе.
 4. Открой Actions → Build Arch Linux ARM for Xiaomi Mi 9T → Run workflow.
    Укажи release tag и вариант DTB.
 
