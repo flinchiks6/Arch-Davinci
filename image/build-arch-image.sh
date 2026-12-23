@@ -38,7 +38,7 @@ require_arch_host() {
   [ "$(id -u)" = 0 ] || die "run as root (e.g. sudo image/build-arch-image.sh)"
   local t
   for t in git curl base64 bsdtar tar python3 openssl sha256sum \
-           mkfs.vfat mcopy mmd mke2fs e2fsck systemctl findmnt findmnt \
+           mkfs.vfat mcopy mmd mke2fs e2fsck systemctl findmnt \
            gcc make gzip bison flex bc swig pkg-config chroot mount umount runuser \
            "${CROSS_COMPILE}gcc"; do
     command -v "$t" >/dev/null || die "missing host tool: $t"
