@@ -63,6 +63,7 @@ jobs:
             --pattern 'Arch-Davinci-source-bundle.tar.gz' \
             --dir /tmp/arch-inputs
           test -s /tmp/arch-inputs/kernel-fix.tar.1.gz
+          echo 'c322addc5b99ecd1c9bf296eecf57ccf0d716065e7b8dfb4e6e8b738ed38d4ff  /tmp/arch-inputs/kernel-fix.tar.1.gz' | sha256sum -c -
           test -s /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz
           echo 'c78d97d643ced891acf98462799c9a09bdc55ed5494bed991945ce395c6c74eb  /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz' | sha256sum -c -
           mv /tmp/arch-inputs/kernel-fix.tar.1.gz /tmp/arch-inputs/kernel-fix.tar.gz
