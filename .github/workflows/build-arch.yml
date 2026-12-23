@@ -2,11 +2,11 @@ name: Build Arch Linux ARM for Xiaomi Mi 9T
 
 on:
   push:
-    branches: [main]
+    branches: [mainline-arch]
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag containing kernel-fix.tar.gz and arch-source-bundle.tar.gz"
+        description: "Release tag containing the pinned kernel and Arch source bundle"
         required: true
         type: string
       dtb:
@@ -64,6 +64,7 @@ jobs:
             --dir /tmp/arch-inputs
           test -s /tmp/arch-inputs/kernel-fix.tar.1.gz
           test -s /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz
+          echo 'c78d97d643ced891acf98462799c9a09bdc55ed5494bed991945ce395c6c74eb  /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz' | sha256sum -c -
           mv /tmp/arch-inputs/kernel-fix.tar.1.gz /tmp/arch-inputs/kernel-fix.tar.gz
           mv /tmp/arch-inputs/Arch-Davinci-source-bundle.tar.gz /tmp/arch-inputs/arch-source-bundle.tar.gz
           mkdir -p "$GITHUB_WORKSPACE/build-src"
@@ -100,6 +101,14 @@ jobs:
               raise SystemExit("Could not locate Arch package list")
           replacement = 'if arch_chroot "$R" pacman -Qq linux-aarch64 >/dev/null 2>&1; then\n  arch_chroot "$R" pacman -Rdd --noconfirm linux-aarch64\nfi\n' + package_anchor.replace("awk \'{print $1}\')", "awk \'{print $1}\' | grep -vx linux-firmware)")
           s = s.replace(package_anchor, replacement, 1)
+          # Keep file(1)/libmagic installed: several target packages depend on libmagic.so.
+          remove_anchor = 'arch_chroot "$R" pacman -Rns --noconfirm qmic gcc make fakeroot file patch \\\n'
+          if remove_anchor not in s:
+              raise SystemExit("Expected temporary build-tool cleanup command not found")
+          s = s.replace(remove_anchor,
+                        'arch_chroot "$R" pacman -Rns --noconfirm qmic gcc make fakeroot patch \\\n', 1)
+          if "fakeroot file patch" in s:
+              raise SystemExit("file is still scheduled for removal")
           p.write_text(s)
           PY
 
