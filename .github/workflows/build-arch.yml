@@ -183,11 +183,22 @@ jobs:
           sudo umount "$R"
           echo "Arch-Davinci images and rootfs contents verified."
 
-      - name: Publish images to the input release
-        if: success() && github.event_name == 'workflow_dispatch'
+      - name: Publish images to GitHub Releases
+        if: success()
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          OUTPUT_RELEASE_TAG: arch-davinci-0.1.0
         run: |
           set -euo pipefail
-          gh release upload "$RELEASE_TAG" dist/arch-image/uboot.img dist/arch-image/esp.img dist/arch-image/rootfs.img dist/arch-image/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
-          echo "Images uploaded to release $RELEASE_TAG."
+          if ! gh release view "$OUTPUT_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$OUTPUT_RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Arch-Davinci 0.1.0" \
+              --notes "Arch Linux ARM64 image for Xiaomi Mi 9T (davinci). See the repository README for installation instructions and known limitations."
+          fi
+          gh release upload "$OUTPUT_RELEASE_TAG" \
+            dist/arch-image/uboot.img \
+            dist/arch-image/esp.img \
+            dist/arch-image/rootfs.img \
+            dist/arch-image/SHA256SUMS \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          echo "Images uploaded to GitHub Release $OUTPUT_RELEASE_TAG."
