@@ -73,45 +73,18 @@ jobs:
           test -f "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh"
           test -f "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
           chmod +x "$GITHUB_WORKSPACE/build-src/image/build-arch-image.sh" "$GITHUB_WORKSPACE/build-src/image/build-uboot.sh"
-          # Disable pacman's Landlock and seccomp download sandbox inside the ARM rootfs.
-          # The GitHub runner kernel does not provide the required sandbox features to the chroot.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("build-src/image/build-arch-image.sh")
-          s = p.read_text()
-          anchor = 'bsdtar -xpf "$ARCH_ROOTFS_TARBALL" -C "$R"\n'
-          patch = anchor + '\n'.join([
-              "sed -i '/^\\[options\\]/a DisableSandboxFilesystem' \"$R/etc/pacman.conf\"",
-              "sed -i '/^\\[options\\]/a DisableSandboxSyscalls' \"$R/etc/pacman.conf\"",
-              "rm -f \"$ARCH_ROOTFS_TARBALL\"",
-              "df -h \"$R\"",
-          ]) + '\n'
-          if anchor not in s:
-              raise SystemExit("Could not locate rootfs extraction point in build-arch-image.sh")
-          if "DisableSandboxFilesystem" not in s:
-              s = s.replace(anchor, patch, 1)
-          # Release large input archives as soon as their contents are unpacked.
-          kernel_anchor = '[ -f "$K/boot/vmlinuz-$KREL" ] && [ -d "$K/lib/modules/$KREL" ] || die "$KERNEL_TGZ is not a $KREL kernel package"\n'
-          if kernel_anchor not in s:
-              raise SystemExit("Could not locate kernel archive validation point")
-          s = s.replace(kernel_anchor, kernel_anchor + 'rm -f "$KERNEL_TGZ"\n', 1)
-          # Remove the generic kernel before the large desktop transaction, and
-          # do not install the all-vendor firmware metapackage on this Qualcomm phone.
-          package_anchor = 'mapfile -t PKGS < <(grep -vE \'^[[:space:]]*(#|$)\' "$REPO/arch/packages.txt" | awk \'{print $1}\')\n'
-          if package_anchor not in s:
-              raise SystemExit("Could not locate Arch package list")
-          replacement = 'if arch_chroot "$R" pacman -Qq linux-aarch64 >/dev/null 2>&1; then\n  arch_chroot "$R" pacman -Rdd --noconfirm linux-aarch64\nfi\n' + package_anchor.replace("awk \'{print $1}\')", "awk \'{print $1}\' | grep -vx linux-firmware)")
-          s = s.replace(package_anchor, replacement, 1)
-          # Keep file(1)/libmagic installed: several target packages depend on libmagic.so.
-          remove_anchor = 'arch_chroot "$R" pacman -Rns --noconfirm qmic gcc make fakeroot file patch \\\n'
-          if remove_anchor not in s:
-              raise SystemExit("Expected temporary build-tool cleanup command not found")
-          s = s.replace(remove_anchor,
-                        'arch_chroot "$R" pacman -Rns --noconfirm qmic gcc make fakeroot patch \\\n', 1)
-          if "fakeroot file patch" in s:
-              raise SystemExit("file is still scheduled for removal")
-          p.write_text(s)
-          PY
+          # The source bundle supplies the original mainline device payload and Arch overlay.
+          # The build scripts themselves are maintained in this repository and replace
+          # the older experimental copies in the bundle.
+          install -D -m 755 image/build-arch-image.sh build-src/image/build-arch-image.sh
+          install -D -m 755 image/build-uboot.sh build-src/image/build-uboot.sh
+          test -f build-src/image/common/lib.sh
+          test -f build-src/device/base/usr/local/sbin/mi9t-wlan-calibration
+          test -f build-src/hardware-package/usr/local/lib/systemd/system/mi9t-hexagon-root.service
+          test -f build-src/arch/packages.txt
+          test -d build-src/arch/PKGBUILDs
+          bash -n build-src/image/build-arch-image.sh
+          bash -n build-src/image/build-uboot.sh
 
       - name: Free runner disk space
         run: |
@@ -162,9 +135,8 @@ jobs:
         run: |
           set -o pipefail
           cd "$GITHUB_WORKSPACE/build-src"
-          IMAGE_PASSWORD_HASH="$(printf '%s' "$IMAGE_PASSWORD" | openssl passwd -6 -stdin)"
           sudo -E env \
-            IMAGE_PASSWORD_HASH="$IMAGE_PASSWORD_HASH" \
+            IMAGE_PASSWORD="$IMAGE_PASSWORD" \
             IMAGE_USER="$IMAGE_USER" \
             IMAGE_HOSTNAME="$IMAGE_HOSTNAME" \
             IMAGE_TIMEZONE="$IMAGE_TIMEZONE" \
