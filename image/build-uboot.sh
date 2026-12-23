@@ -41,7 +41,7 @@ fetch_commit "$MKBOOTIMG_REPO" "$MKBOOTIMG_COMMIT" "$WORK/mkbootimg"
 echo "=== mkbootimg ==="
 # Ubuntu's mkbootimg package does not produce a working image here; the
 # workflow uses this C variant.
-(cd "$WORK/mkbootimg" && CFLAGS=-Wstringop-overflow=0 make mkbootimg)
+(cd "$WORK/mkbootimg" && env -u CROSS_COMPILE CFLAGS=-Wstringop-overflow=0 make mkbootimg)
 
 echo "=== U-Boot ==="
 cd "$WORK/u-boot"
