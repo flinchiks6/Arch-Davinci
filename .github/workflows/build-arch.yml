@@ -111,7 +111,7 @@ jobs:
             bc bison flex swig make gcc gzip pkg-config \
             libssl-dev libgnutls28-dev libelf-dev python3 python3-setuptools python3-pyelftools \
             qemu-user-static binfmt-support libarchive-tools \
-            e2fsprogs dosfstools mtools openssl zstd
+            e2fsprogs dosfstools mtools openssl zstd android-sdk-libsparse-utils
           sudo update-binfmts --enable qemu-aarch64 || true
           sudo systemctl restart systemd-binfmt || true
           test -x /usr/bin/qemu-aarch64-static
@@ -163,7 +163,25 @@ jobs:
           sha256sum -c SHA256SUMS
           head -c 8 uboot.img | grep -q 'ANDROID!'
           MTOOLS_SKIP_CHECK=1 mdir -i esp.img ::/EFI/BOOT ::/loader/entries ::/dtbs/qcom
-          echo "Arch-Davinci image files verified."
+          sudo simg2img rootfs.img /mnt/arch-rootfs.raw
+          sudo e2fsck -fn /mnt/arch-rootfs.raw
+          sudo mkdir -p /mnt/arch-rootfs-check
+          sudo mount -o loop,ro /mnt/arch-rootfs.raw /mnt/arch-rootfs-check
+          R=/mnt/arch-rootfs-check
+          test -e "$R/usr/lib/modules/7.1.0-sm7150fix"
+          test -e "$R/usr/lib/systemd/boot/efi/systemd-bootaa64.efi"
+          test -e "$R/usr/lib/systemd/system/sddm.service"
+          test -e "$R/usr/lib/systemd/system/NetworkManager.service"
+          test -e "$R/usr/lib/libmagic.so.1"
+          test -e "$R/usr/lib/firmware/qcom/a630_sqe.fw"
+          test -e "$R/etc/systemd/system/mi9t-wlan-calibration.service"
+          test -e "$R/usr/local/lib/aarch64-linux-gnu/libhexagonrpc.so.0.5"
+          test -e "$R/usr/local/lib/aarch64-linux-gnu/libssc.so.2"
+          grep -q '/dev/sda32' "$R/etc/fstab"
+          test ! -e "$R/usr/bin/qemu-aarch64-static"
+          test ! -e "$R/etc/ssh/ssh_host_ed25519_key"
+          sudo umount "$R"
+          echo "Arch-Davinci images and rootfs contents verified."
 
       - name: Publish images to the input release
         if: success() && github.event_name == 'workflow_dispatch'
