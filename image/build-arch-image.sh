@@ -38,7 +38,7 @@ require_arch_host() {
   [ "$(id -u)" = 0 ] || die "run as root (e.g. sudo image/build-arch-image.sh)"
   local t
   for t in git curl base64 bsdtar tar python3 openssl sha256sum \
-           mkfs.vfat mcopy mmd mke2fs e2fsck systemctl findmnt \
+           mkfs.vfat mcopy mmd mdir fsck.fat mke2fs e2fsck systemctl findmnt \
            gcc make gzip bison flex bc swig pkg-config chroot mount umount runuser \
            "${CROSS_COMPILE}gcc"; do
     command -v "$t" >/dev/null || die "missing host tool: $t"
@@ -388,7 +388,15 @@ log "EFI System Partition: systemd-boot, Mi 9T kernel and Samsung DTB"
 ESP=$WORK/esp.img
 rm -f "$ESP"
 truncate -s 256M "$ESP"
-mkfs.vfat -F 32 -n ESP "$ESP" >/dev/null
+mkfs.vfat -F 32 -S 4096 -n ESP "$ESP" >/dev/null
+
+# Mi 9T exposes the ESP through U-Boot as a 4K-logical-sector device.
+# Keep the FAT BPB sector size aligned with that device, and fail the build
+# if the formatter silently produces a 512-byte-sector filesystem.
+ESP_SECTOR_SIZE=$(python3 -c 'import struct,sys; f=open(sys.argv[1],"rb"); f.seek(11); print(struct.unpack("<H",f.read(2))[0])' "$ESP")
+[ "$ESP_SECTOR_SIZE" = "4096" ] || die "ESP reports $ESP_SECTOR_SIZE-byte FAT sectors; expected 4096"
+fsck.fat -n "$ESP" >/dev/null || die "ESP FAT filesystem validation failed"
+
 export MTOOLS_SKIP_CHECK=1
 mmd -i "$ESP" ::/EFI ::/EFI/BOOT ::/loader ::/loader/entries ::/dtbs ::/dtbs/qcom
 SYSTEMD_BOOT="$R/usr/lib/systemd/boot/efi/systemd-bootaa64.efi"
