@@ -275,24 +275,27 @@ jobs:
           gh release upload "$OUTPUT_RELEASE_TAG" \
             dist/arch-image/Arch-Davinci-0.1.0.zip \
             --clobber --repo "$GITHUB_REPOSITORY"
+          cat > /tmp/arch-release-notes.md <<'NOTES'
+          Arch-Davinci 0.1.0 — experimental testing release for Xiaomi Mi 9T (davinci).
+
+          Physical-device status:
+          - Boot confirmed by the project maintainer on a Xiaomi Mi 9T.
+          - KDE Plasma desktop successfully started.
+          - Automatic screen rotation is currently not working.
+          - Other hardware features and long-term stability remain incompletely tested.
+
+          This build includes a first-boot root filesystem expansion fix for systems where / is reported as /dev/root. The workflow verifies that the fix and its systemd service are present before packaging.
+
+          IMPORTANT:
+          - This is an experimental test build, not a stable daily-driver release.
+          - Back up important data before installation.
+          - DavinciHUB keeps Arch-Davinci flashing disabled pending further installer validation.
+          - Chromium is not bundled in this release; the image ZIP is already close to the 2 GiB single-asset limit on GitHub.
+          - Read the README and device-specific limitations before proceeding.
+          NOTES
           gh release edit "$OUTPUT_RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --title "Arch-Davinci 0.1.0 — Testing" \
-            --notes 'Arch-Davinci 0.1.0 — experimental testing release for Xiaomi Mi 9T (davinci).
-
-Physical-device status:
-- Boot confirmed by the project maintainer on a Xiaomi Mi 9T.
-- KDE Plasma desktop successfully started.
-- Automatic screen rotation is currently not working.
-- Other hardware features and long-term stability remain incompletely tested.
-
-This build includes a first-boot root filesystem expansion fix for systems where / is reported as /dev/root. The workflow verifies that the fix and its systemd service are present before packaging.
-
-IMPORTANT:
-- This is an experimental test build, not a stable daily-driver release.
-- Back up important data before installation.
-- DavinciHUB keeps Arch-Davinci flashing disabled pending further installer validation.
-- Chromium is not bundled in this release; the image ZIP is already close to GitHub'\\''s 2 GiB single-asset limit.
-- Read the README and device-specific limitations before proceeding.' \
+            --notes-file /tmp/arch-release-notes.md \
             --prerelease
           echo "ZIP uploaded and marked as a testing prerelease: $OUTPUT_RELEASE_TAG."
