@@ -80,6 +80,36 @@ jobs:
           test -f "$GITHUB_WORKSPACE/arch-overlay/arch/packages.txt"
           test -d "$GITHUB_WORKSPACE/arch-overlay/arch/PKGBUILDs"
           test -d "$GITHUB_WORKSPACE/arch-overlay/arch/rootfs"
+
+          # The root partition can be mounted as /dev/root rather than /dev/sda32.
+          # Compare the underlying major:minor device IDs instead of the mount source name.
+          cat > "$GITHUB_WORKSPACE/arch-overlay/arch/rootfs/usr/local/sbin/grow-rootfs" <<'ROOTFS'
+          #!/bin/sh
+          # Expand the Mi 9T ext4 root filesystem on first boot.
+          set -eu
+
+          ROOT_DEVICE=/dev/sda32
+          ROOT_MM=$(findmnt -nro MAJ:MIN -T /)
+          EXPECTED_MM=$(lsblk -dnro MAJ:MIN "$ROOT_DEVICE")
+
+          if [ -z "$ROOT_MM" ] || [ -z "$EXPECTED_MM" ]; then
+              echo "grow-rootfs: cannot identify root block device" >&2
+              exit 1
+          fi
+
+          if [ "$ROOT_MM" != "$EXPECTED_MM" ]; then
+              echo "grow-rootfs: unexpected root device (major:minor $ROOT_MM)" >&2
+              exit 1
+          fi
+
+          resize2fs "$ROOT_DEVICE"
+          install -d -m 755 /var/lib
+          touch /var/lib/grow-rootfs.done
+          ROOTFS
+          chmod 755 "$GITHUB_WORKSPACE/arch-overlay/arch/rootfs/usr/local/sbin/grow-rootfs"
+          grep -q 'findmnt -nro MAJ:MIN -T /' "$GITHUB_WORKSPACE/arch-overlay/arch/rootfs/usr/local/sbin/grow-rootfs"
+          grep -q 'lsblk -dnro MAJ:MIN' "$GITHUB_WORKSPACE/arch-overlay/arch/rootfs/usr/local/sbin/grow-rootfs"
+
           cp -a "$GITHUB_WORKSPACE/arch-overlay/arch" "$GITHUB_WORKSPACE/mainline-source/"
           install -D -m 755 image/build-arch-image.sh mainline-source/image/build-arch-image.sh
           install -D -m 755 image/build-uboot.sh mainline-source/image/build-uboot.sh
@@ -171,6 +201,10 @@ jobs:
           test -e "$R/usr/lib/systemd/boot/efi/systemd-bootaa64.efi"
           test -e "$R/usr/lib/systemd/system/sddm.service"
           test -e "$R/usr/lib/systemd/system/NetworkManager.service"
+          test -x "$R/usr/local/sbin/grow-rootfs"
+          grep -q 'findmnt -nro MAJ:MIN -T /' "$R/usr/local/sbin/grow-rootfs"
+          grep -q 'lsblk -dnro MAJ:MIN' "$R/usr/local/sbin/grow-rootfs"
+          test -L "$R/etc/systemd/system/multi-user.target.wants/grow-rootfs.service"
           test -e "$R/usr/lib/libmagic.so.1"
           test -e "$R/usr/lib/firmware/qcom/a630_sqe.fw"
           test -e "$R/etc/systemd/system/mi9t-wlan-calibration.service"
@@ -241,4 +275,24 @@ jobs:
           gh release upload "$OUTPUT_RELEASE_TAG" \
             dist/arch-image/Arch-Davinci-0.1.0.zip \
             --clobber --repo "$GITHUB_REPOSITORY"
-          echo "ZIP uploaded to GitHub Release $OUTPUT_RELEASE_TAG."
+          gh release edit "$OUTPUT_RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Arch-Davinci 0.1.0 — Testing" \
+            --notes 'Arch-Davinci 0.1.0 — experimental testing release for Xiaomi Mi 9T (davinci).
+
+Physical-device status:
+- Boot confirmed by the project maintainer on a Xiaomi Mi 9T.
+- KDE Plasma desktop successfully started.
+- Automatic screen rotation is currently not working.
+- Other hardware features and long-term stability remain incompletely tested.
+
+This build includes a first-boot root filesystem expansion fix for systems where / is reported as /dev/root. The workflow verifies that the fix and its systemd service are present before packaging.
+
+IMPORTANT:
+- This is an experimental test build, not a stable daily-driver release.
+- Back up important data before installation.
+- DavinciHUB keeps Arch-Davinci flashing disabled pending further installer validation.
+- Chromium is not bundled in this release; the image ZIP is already close to GitHub'\\''s 2 GiB single-asset limit.
+- Read the README and device-specific limitations before proceeding.' \
+            --prerelease
+          echo "ZIP uploaded and marked as a testing prerelease: $OUTPUT_RELEASE_TAG."
