@@ -1,243 +1,173 @@
 <div align="center">
 
-# DAVINCI / ARCH
+# Arch-Davinci
 
-### A desktop Linux experiment for Xiaomi Mi 9T
+### Arch Linux on Xiaomi Mi 9T
 
-**ARCH LINUX ARM · KDE PLASMA · AARCH64**
+*A Linux desktop, built for a phone.*
 
-<br/>
+<br>
 
 [![Build](https://github.com/flinchiks6/Arch-Davinci/actions/workflows/build-arch.yml/badge.svg?branch=mainline-arch)](https://github.com/flinchiks6/Arch-Davinci/actions/workflows/build-arch.yml)
-![Platform](https://img.shields.io/badge/PLATFORM-ARM64-ffffff?style=flat-square&labelColor=111111)
-![Device](https://img.shields.io/badge/DEVICE-DAVINCI-ffffff?style=flat-square&labelColor=111111)
-![Status](https://img.shields.io/badge/STATUS-EXPERIMENTAL-f0b44d?style=flat-square&labelColor=111111)
+![ARM64](https://img.shields.io/badge/ARM64-AArch64-6b7280?style=flat-square)
+![KDE Plasma](https://img.shields.io/badge/Desktop-KDE%20Plasma-6b7280?style=flat-square)
+![Experimental](https://img.shields.io/badge/Stage-Experimental-d69e36?style=flat-square)
 
-<br/>
-
-> **A pocket-sized machine. A full Linux desktop. No compromises in ambition.**
-
-[ DOWNLOADS ](https://github.com/flinchiks6/Arch-Davinci/releases) ·
-[ BUILD STATUS ](https://github.com/flinchiks6/Arch-Davinci/actions) ·
-[ REPORT AN ISSUE ](https://github.com/flinchiks6/Arch-Davinci/issues)
+[**Releases**](https://github.com/flinchiks6/Arch-Davinci/releases) · [**Builds**](https://github.com/flinchiks6/Arch-Davinci/actions) · [**Issues**](https://github.com/flinchiks6/Arch-Davinci/issues)
 
 </div>
 
 ---
 
-## 00 / PROJECT
+## The idea
 
-Arch-Davinci is an experimental **Arch Linux ARM port** for the **Xiaomi Mi 9T (davinci)**, bringing a KDE Plasma desktop to Qualcomm's Snapdragon 730 platform.
+Arch-Davinci brings **Arch Linux ARM and KDE Plasma** to the Xiaomi Mi 9T, also known by its device codename **davinci**.
 
-This is not an Android ROM, a mock-up, or a remote desktop. The project aims to run a desktop-class Linux userspace directly on the phone, using the ongoing [Mi 9T mainline Linux work](https://github.com/SheroAbi/mi9t-mainline-linux) as its hardware foundation.
+The goal is simple: make the phone feel less like a limited mobile device and more like a small, capable Linux computer. A real Linux userspace, a desktop environment, and hardware support developed around the Snapdragon 730 platform.
 
-The first successful boot on physical Mi 9T hardware has been confirmed, and KDE Plasma has reached the desktop.
+This project builds on the work of [mi9t-mainline-linux](https://github.com/SheroAbi/mi9t-mainline-linux). It is an independent community port and remains a work in progress.
 
-<div align="center">
+> **This is real hardware, not just a successful build log.** Arch-Davinci has booted on a physical Xiaomi Mi 9T, and KDE Plasma has started successfully.
 
-### STATUS: FIELD TESTING
+## At a glance
 
-**Boot confirmed · Plasma confirmed · Hardware validation ongoing**
-
-</div>
-
-> [!WARNING]
-> **Experimental software — not for daily use.** Hardware support is incomplete, automatic screen rotation is currently not working, and some behaviour has not been validated. Installation can erase data or leave the device unable to boot. Keep a tested recovery path and a backup before experimenting.
-
----
-
-## 01 / AT A GLANCE
-
-| Item | Details |
+| | |
 |:--|:--|
-| Target device | Xiaomi Mi 9T |
-| Device codename | `davinci` |
-| SoC | Qualcomm Snapdragon 730 / SM7150 |
+| Device | Xiaomi Mi 9T (davinci) |
+| Processor | Qualcomm Snapdragon 730 · SM7150 |
 | Architecture | ARM64 / AArch64 |
-| Distribution | Arch Linux ARM |
-| Desktop | KDE Plasma |
+| Operating system | Arch Linux ARM |
+| Desktop environment | KDE Plasma |
 | Display manager | SDDM |
-| Kernel | Prebuilt `7.1.0-sm7150fix` |
-| Boot stack | U-Boot + EFI System Partition |
+| Kernel | 7.1.0-sm7150fix (prebuilt) |
+| Boot chain | U-Boot · EFI System Partition |
 | Root filesystem | ext4 |
-| Release channel | Experimental |
 
-## 02 / DEVICE STATUS
+## Hardware support
 
-A successful build is not the same as complete hardware support. This table reflects what has actually been confirmed so far.
+The essentials are already working on the device. The remaining work is about polishing the experience and validating the less-tested parts of the hardware.
 
-| Component | Status |
-|:--|:--|
-| Boot on physical Mi 9T | **Confirmed** |
-| KDE Plasma session | **Confirmed** |
-| U-Boot / ESP image generation | **Build checks passed** |
-| Root filesystem expansion | **Needs validation** |
-| Automatic screen rotation | **Not working** |
-| Wi-Fi / Bluetooth | Not fully validated for this build |
-| Audio / GPU acceleration | Not fully validated for this build |
-| Camera / suspend / power management | Not tested |
+### Working
 
-If you test a component, please share the exact release, DTB variant and result so this table can be updated from real device reports.
+- **Display and KDE Plasma** — the system boots to a graphical desktop.
+- **Wi-Fi** — working.
+- **Bluetooth** — working.
+- **Audio** — working.
+- **GPU acceleration** — working.
+- **Charging** — working.
 
----
+### Known issues and testing
 
-## 03 / DOWNLOAD
+- **Automatic screen rotation** — currently not working. Manual rotation is available through KDE display settings.
+- **Root filesystem expansion** — a fix for the /dev/root device-name mismatch is included in the build; fresh-install behaviour still needs confirmation.
+- **Camera, suspend/resume and long-term power behaviour** — not fully tested.
+
+Hardware status is based on actual device testing and will be updated as more results become available.
+
+## Get Arch-Davinci
+
+Prebuilt images and release notes are published on GitHub.
 
 <div align="center">
 
-### GET THE BUILD
-
-Download packages and checksums from the GitHub Releases page.
-
-[![Open Releases](https://img.shields.io/badge/OPEN_GITHUB_RELEASES-ffffff?style=for-the-badge&logo=github&logoColor=111111&labelColor=111111)](https://github.com/flinchiks6/Arch-Davinci/releases)
+[![View releases](https://img.shields.io/badge/VIEW_RELEASES-18181b?style=for-the-badge&logo=github&logoColor=white)](https://github.com/flinchiks6/Arch-Davinci/releases)
 
 </div>
 
-The current release page is the source of truth for available assets and version information. Read the release notes before using any image.
+Open the [Releases page](https://github.com/flinchiks6/Arch-Davinci/releases), choose the version you want to test, and read its release notes before using the files.
 
-### Package layout
-
-The image package is expected to contain:
+A packaged image set contains:
 
 ```text
 Arch-Davinci/
-├── uboot.img       # Bootloader image
-├── esp.img         # EFI System Partition
-├── rootfs.img      # Arch Linux ARM root filesystem
-└── SHA256SUMS      # Integrity checksums
+├── uboot.img
+├── esp.img
+├── rootfs.img
+└── SHA256SUMS
 ```
 
-Verify checksums after extracting the archive:
+After extracting the archive, verify the checksums:
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
-Continue only when every listed file reports `OK`.
+Every listed file should report OK.
 
-> [!IMPORTANT]
-> Do not assume that flashing instructions for Ubuntu-Davinci or another ROM are interchangeable with Arch-Davinci. Use only a procedure explicitly documented for the exact Arch-Davinci release and device variant. If the release does not provide verified installation instructions, do not improvise partition or fastboot commands.
+> [!WARNING]
+> **Experimental software.** Installing an operating system can erase data and may leave your phone unable to boot. Back up anything important first. Do not use flashing commands or partition layouts copied from another ROM or from Ubuntu-Davinci. Only follow installation instructions confirmed for the exact Arch-Davinci release and your device variant. If a verified procedure is not provided with the release, wait rather than guessing.
 
----
+## Building the image
 
-## 04 / BUILD PIPELINE
+The project uses GitHub Actions to assemble the bootloader, EFI partition and Arch Linux ARM root filesystem, then validate and package the result.
 
-Arch-Davinci is assembled through GitHub Actions. The kernel is supplied as a pinned prebuilt archive, so the image workflow does not rebuild it on every run.
+[Open the build workflow →](https://github.com/flinchiks6/Arch-Davinci/actions/workflows/build-arch.yml)
 
-[**Open the build workflow →**](https://github.com/flinchiks6/Arch-Davinci/actions/workflows/build-arch.yml)
-
-### Build flow
-
-```text
-PINNED BUILD INPUTS
-        │
-        ▼
-ARCH ROOTFS + DEVICE OVERLAY
-        │
-        ▼
-UBOOT / ESP / ROOTFS IMAGES
-        │
-        ▼
-IMAGE & CHECKSUM VALIDATION
-        │
-        ▼
-RELEASE PACKAGE
-```
-
-### Required configuration
-
-The workflow uses the following repository secret:
-
-| Secret | Purpose |
-|:--|:--|
-| `ARCH_IMAGE_PASSWORD` | Configures the local `mi9t` account in the generated image |
-
-Never put passwords, tokens or private keys in the repository, workflow logs or README.
+The kernel is provided as a pinned prebuilt archive, so it does not need to be rebuilt for every image release.
 
 ### Build inputs
 
-The workflow downloads its pinned build inputs from the project's input release:
+The workflow downloads its pinned inputs from [build-inputs-1](https://github.com/flinchiks6/Arch-Davinci/releases/tag/build-inputs-1):
 
-- `kernel-fix.tar.1.gz` — prebuilt kernel, modules and device-tree files.
-- `Arch-Davinci-source-bundle.tar.gz` — Arch package definitions and rootfs overlay.
+- kernel-fix.tar.1.gz — kernel, modules and device-tree files.
+- Arch-Davinci-source-bundle.tar.gz — Arch package definitions and device-specific rootfs overlay.
 
-See the [build-inputs-1 release](https://github.com/flinchiks6/Arch-Davinci/releases/tag/build-inputs-1) for the source bundle.
+The workflow requires the repository secret ARCH_IMAGE_PASSWORD to configure the local mi9t account. Keep credentials in GitHub Secrets; never commit them to the repository.
 
----
-
-## 05 / HARDWARE NOTES
-
-### Display variants
+## Device variants
 
 The build inputs include two device-tree variants:
 
-- `davinci-fix.dtb` — default variant.
-- `davinci-fix-visionox.dtb` — intended for Visionox display hardware.
+- davinci-fix.dtb — default variant.
+- davinci-fix-visionox.dtb — for devices with a Visionox display panel.
 
-The correct variant depends on the panel fitted to the device. Do not select one at random.
+The correct choice depends on the panel fitted to the phone. Check your device variant before building; do not select a DTB at random.
 
-### Automatic rotation
+## What's next
 
-Manual display rotation is available through KDE's display configuration tools, but automatic rotation is currently a known limitation. The sensor path involves the Qualcomm DSP, the sensor services, `iio-sensor-proxy` and the desktop session. It still needs end-to-end validation on the phone.
+The project is moving from “it boots” toward a more complete mobile Linux experience.
 
-### Root filesystem
+- [x] Build an Arch Linux ARM image for davinci.
+- [x] Boot on a physical Xiaomi Mi 9T.
+- [x] Start KDE Plasma.
+- [x] Bring up Wi-Fi, Bluetooth, audio and GPU acceleration.
+- [x] Confirm charging support.
+- [x] Correct the U-Boot / FAT sector-size mismatch.
+- [ ] Fix automatic screen rotation.
+- [ ] Confirm automatic root filesystem expansion on a clean install.
+- [ ] Test camera, suspend/resume and battery behaviour over longer sessions.
+- [ ] Document and validate a repeatable installation procedure.
 
-A previous installation exposed a mismatch between the root device name reported by the mount system and the underlying partition. The filesystem had to be expanded manually with `resize2fs`. First-boot automatic expansion must be verified on a fresh image before it is considered fixed.
+## Reporting a problem
 
----
+Found something broken, or got another part of the phone working? Contributions from real-device testing are especially valuable.
 
-## 06 / ROADMAP
+When opening an issue, please include:
 
-- [x] Produce an Arch Linux ARM image for davinci.
-- [x] Build a KDE Plasma desktop image.
-- [x] Confirm a successful boot on physical Xiaomi Mi 9T hardware.
-- [x] Correct the EFI FAT sector-size mismatch for the device's U-Boot.
-- [ ] Validate first-boot root filesystem expansion.
-- [ ] Diagnose and fix automatic screen rotation.
-- [ ] Validate Wi-Fi, Bluetooth, audio and GPU acceleration.
-- [ ] Test suspend, resume and battery behaviour.
-- [ ] Validate a repeatable, device-safe installation procedure.
-- [ ] Expand the hardware compatibility report.
+1. Your exact device and display variant, if known.
+2. Arch-Davinci release and DTB variant.
+3. What you were trying to do.
+4. What happened and what you expected instead.
+5. Steps to reproduce the issue.
+6. Relevant logs or photos, with personal information removed.
 
----
+[Create an issue →](https://github.com/flinchiks6/Arch-Davinci/issues)
 
-## 07 / BUG REPORTS
+## Credits
 
-Useful reports are specific, reproducible and tied to an exact build.
+Arch-Davinci would not exist without the projects it builds upon:
 
-When opening an issue, include:
-
-1. Exact device model and display panel variant, if known.
-2. Arch-Davinci release version.
-3. Selected DTB variant.
-4. What you expected to happen.
-5. What actually happened.
-6. Steps to reproduce the issue.
-7. Relevant logs or photos, with personal information removed.
-
-Please do not attach passwords, private keys, access tokens or other secrets.
-
-[**Open an issue →**](https://github.com/flinchiks6/Arch-Davinci/issues)
-
----
-
-## 08 / CREDITS
-
-- [SheroAbi / mi9t-mainline-linux](https://github.com/SheroAbi/mi9t-mainline-linux) — mainline device support and image-building foundation.
-- [Arch Linux ARM](https://archlinuxarm.org/) — ARM userspace.
-- [KDE Plasma](https://kde.org/plasma-desktop/) — desktop environment.
-- [U-Boot](https://www.denx.de/wiki/U-Boot) — bootloader.
+- [mi9t-mainline-linux](https://github.com/SheroAbi/mi9t-mainline-linux) — device support and image-building foundation.
+- [Arch Linux ARM](https://archlinuxarm.org/) — the ARM distribution.
+- [KDE Plasma](https://kde.org/plasma-desktop/) — the desktop environment.
+- [U-Boot](https://www.denx.de/wiki/U-Boot) — the bootloader.
 
 ---
 
 <div align="center">
 
-### BUILT FOR DAVINCI. POWERED BY LINUX.
+**Made for davinci. Built with Linux.**
 
-<sub>Arch-Davinci is an independent community project. It is not affiliated with or endorsed by Xiaomi, Arch Linux, KDE or the upstream mainline project.</sub>
-
-<br/>
-
-<sub>Project: <a href="https://github.com/flinchiks6/Arch-Davinci">flinchiks6 / Arch-Davinci</a></sub>
+<sub>Arch-Davinci is an independent community project and is not affiliated with Xiaomi, Arch Linux, KDE or the upstream mainline project.</sub>
 
 </div>
