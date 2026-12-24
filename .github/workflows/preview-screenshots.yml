@@ -3,12 +3,19 @@ name: Plasma desktop preview (virtual session)
 # Manual only. Produces a screenshot of KDE Plasma running in a virtual X11
 # session on an Ubuntu runner. This is NOT a capture from the Xiaomi Mi 9T and
 # must be labelled as such wherever it is used.
+#
+# The screenshot is committed to the `plasma-previews` branch (never to the
+# branch the workflow was started from), so no workflow artifacts are used.
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: plasma-preview
+  cancel-in-progress: false
 
 jobs:
   plasma-preview:
@@ -16,6 +23,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
       - name: Install Plasma and virtual display tools
         run: |
           set -euo pipefail
@@ -28,30 +40,48 @@ jobs:
       - name: Start Plasma session and capture the screen
         run: |
           set -uo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/preview"
+          OUT="$RUNNER_TEMP/preview"
+          mkdir -p "$OUT"
           export LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11
           export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true
           export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          export OUT
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -c '
-            startplasma-x11 > "$GITHUB_WORKSPACE/preview/plasma.log" 2>&1 &
+            startplasma-x11 > "$OUT/plasma.log" 2>&1 &
             for i in $(seq 1 60); do
               sleep 2
               if pgrep -x plasmashell >/dev/null; then break; fi
             done
             sleep 20
-            import -window root "$GITHUB_WORKSPACE/preview/plasma-desktop-virtual.png" || true
+            import -window root "$OUT/plasma-desktop-virtual.png" || true
             pkill -x plasmashell || true
           ' || true
-          if [ ! -s "$GITHUB_WORKSPACE/preview/plasma-desktop-virtual.png" ]; then
-            echo "::error::No screenshot was produced; see the plasma.log artifact."
+          if [ ! -s "$OUT/plasma-desktop-virtual.png" ]; then
+            echo "::error::No screenshot was produced. Last lines of the Plasma log:"
+            tail -n 50 "$OUT/plasma.log" || true
             exit 1
           fi
+          cp "$OUT/plasma-desktop-virtual.png" "$RUNNER_TEMP/screenshot.png"
 
-      - name: Upload preview artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: plasma-desktop-virtual-preview
-          path: preview/
-          if-no-files-found: warn
-          retention-days: 14
+      - name: Commit screenshot to plasma-previews branch
+        env:
+          SRC_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth 1 origin plasma-previews 2>/dev/null || true
+          if git ls-remote --exit-code --heads origin plasma-previews >/dev/null 2>&1; then
+            git checkout -B plasma-previews FETCH_HEAD
+          else
+            git checkout --orphan plasma-previews
+            git rm -rf --quiet . || true
+          fi
+          mkdir -p docs/previews
+          STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+          cp "$RUNNER_TEMP/screenshot.png" "docs/previews/plasma-virtual-${STAMP}.png"
+          git add docs/previews
+          git commit -m "preview: Plasma virtual session from ${SRC_REF} (${STAMP})
+
+This is a virtual X11 session on an Ubuntu runner, not the Xiaomi Mi 9T."
+          git push origin HEAD:refs/heads/plasma-previews
