@@ -30,7 +30,7 @@
 The goal is to explore a desktop-class Linux experience on the Mi 9T—not to provide another Android ROM. The project is under active development; hardware support and first-boot behaviour still need validation on the actual device.
 
 > [!WARNING]
-> **Experimental software.** A successful CI build confirms that the image was assembled and passed the checks in the workflow. It does **not** prove that the image boots or that all hardware works on a physical Mi 9T. Do not flash it unless you understand the risks and have verified the device-specific installation procedure.
+> **Experimental testing release.** The project maintainer has confirmed that Arch-Davinci boots on a physical Xiaomi Mi 9T and starts KDE Plasma. This is not a stable or daily-driver release: automatic screen rotation is not working, and several hardware features remain unverified. A successful CI build does not prove that every device variant behaves identically. Back up important data and read the limitations before proceeding.
 
 ## Project status
 
@@ -42,9 +42,12 @@ The goal is to explore a desktop-class Linux experience on the Mi 9T—not to pr
 | Display manager | SDDM |
 | Boot image / U-Boot | Build and image checks passed |
 | ESP and root filesystem | Build and structural checks passed |
-| Physical-device boot | Not yet confirmed |
-| Hardware compatibility | Not yet fully tested |
-| Installer integration | ZIP package is published; device flashing flow is not yet validated |
+| Physical-device boot | Confirmed by project maintainer on Xiaomi Mi 9T |
+| KDE Plasma desktop | Confirmed to start on the physical device |
+| Automatic screen rotation | Not working / not yet fixed |
+| Root filesystem auto-expansion | Fix included in the next build; previous image required manual `resize2fs` |
+| Other hardware compatibility | Not fully tested |
+| Installer integration | ZIP is published; automated flashing remains disabled pending further validation |
 
 ## Download
 
@@ -84,7 +87,7 @@ Only continue if every listed file reports `OK`.
 
 ## Installation status
 
-The release is packaged for further testing and installer integration. **A verified, device-safe flashing procedure for Arch-Davinci has not yet been published.**
+The release is intended for experienced testers. **A verified, device-safe flashing procedure for Arch-Davinci has not yet been published, and the DavinciHUB installer keeps Arch-Davinci flashing disabled.**
 
 Do not assume that the partition mapping or flashing commands used by Ubuntu-Davinci are valid for this image. Do not run generic fastboot commands copied from another distribution. The correct procedure must be confirmed specifically for Arch-Davinci before installation.
 
@@ -159,11 +162,12 @@ The correct variant depends on the device's display hardware. Do not select one 
 
 ## Safety and limitations
 
-The following areas have **not yet been confirmed on a physical device**:
+The following areas are **not yet confirmed or are known limitations**:
 
-- first boot and stable boot sequence;
-- root filesystem mounting and persistence;
-- touchscreen and display behaviour;
+- long-term boot stability and first-boot behaviour across device variants;
+- automatic root filesystem expansion (the new build includes a fix for `/dev/root` device naming);
+- automatic screen rotation (currently not working);
+- touchscreen and display behaviour beyond the initial successful Plasma session;
 - Wi-Fi and Bluetooth;
 - audio;
 - GPU acceleration;
